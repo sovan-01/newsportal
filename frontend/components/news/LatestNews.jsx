@@ -10,14 +10,36 @@ const LatestNews = () => {
 
     const [news, setNews] =  useState([])
 
-    const latest_news_get = async () => {
+    const latest_news_get = () => {
+        // Get local news first
+        let localNews = [];
         try {
-            const res = await fetch(`${base_api_url}/api/latest/news`)
-            const data = await res.json()
-            setNews(data.news)
+            localNews = JSON.parse(localStorage.getItem('addedNews') || '[]');
         } catch (error) {
-            console.log(error)
+            console.error('Invalid localStorage data:', error);
+            localStorage.removeItem('addedNews');
         }
+        
+        // Set local news immediately
+        setNews(localNews);
+        
+        // Then fetch API news
+        fetch(`${base_api_url}/api/latest/news`)
+            .then(res => res.json())
+            .then(data => {
+                const apiNews = data.news || [];
+                
+                // Combine and sort by date (newest first)
+                const allNews = [...localNews, ...apiNews].sort((a, b) => 
+                    new Date(b.createdAt || b.date) - new Date(a.createdAt || a.date)
+                );
+                
+                setNews(allNews);
+            })
+            .catch(error => {
+                console.log(error);
+                // Keep local news if API fails
+            });
     }
 
     useEffect(() => {
@@ -78,7 +100,7 @@ const LatestNews = () => {
             transitionDuration={500}
             >
                 {
-                    news.map((item, i) => <SimpleNewsCard item={item} key={i} type='latest' />)
+                    (news || []).map((item, i) => <SimpleNewsCard item={item} key={i} type='latest' />)
                 }
 
             </Carousel>

@@ -14,11 +14,12 @@ const Header_Category = () => {
     const get_categories = async () =>{
         try {
             const res = await fetch(`${base_api_url}/api/category/all`)
-            const data = await res.json()
-            set_categories(data.categories)
+            const data = await res.json() || {}
+            set_categories(data.categories || [])
             // console.log(data) 
         } catch (error) {
             console.log(error)
+            set_categories([])
         }
     }
 
@@ -39,12 +40,15 @@ const Header_Category = () => {
                 <IoMdList /> 
             </div>
 
-        <div className='flex-wrap hidden lg:flex'>
-            <Link className={`px-6 font-medium py-[13px] ${path === '/' ? 'bg-[#00000026]' : ''} `} href={'/'} > Home </Link>
-
-            {
-                categories.length > 0 && categories.map((c,i) => <Link key={i} className={`px-6 font-medium py-[13px] ${path === c.category ? 'bg-[#00000026]' : ''} `} href={`/news/category/${c.category}`} > { c.category} </Link>)
-            } 
+        <div className='flex-wrap hidden lg:flex space-x-2'>
+            <Link className={`px-4 font-medium py-[13px] hover:bg-[#00000026] transition-colors ${path === '/' ? 'bg-[#00000026]' : ''} `} href={'/'} > Home </Link>
+            <Link className={`px-4 font-medium py-[13px] hover:bg-[#00000026] transition-colors ${path === '/news/category/International' ? 'bg-[#00000026]' : ''} `} href={'/news/category/International'} > International </Link>
+            <Link className={`px-4 font-medium py-[13px] hover:bg-[#00000026] transition-colors ${path === '/news/category/Travel' ? 'bg-[#00000026]' : ''} `} href={'/news/category/Travel'} > Travel </Link>
+            <Link className={`px-4 font-medium py-[13px] hover:bg-[#00000026] transition-colors ${path === '/news/category/Education' ? 'bg-[#00000026]' : ''} `} href={'/news/category/Education'} > Education </Link>
+            <Link className={`px-4 font-medium py-[13px] hover:bg-[#00000026] transition-colors ${path === '/news/category/Technology' ? 'bg-[#00000026]' : ''} `} href={'/news/category/Technology'} > Technology </Link>
+            <Link className={`px-4 font-medium py-[13px] hover:bg-[#00000026] transition-colors ${path === '/news/category/Business' ? 'bg-[#00000026]' : ''} `} href={'/news/category/Business'} > Business </Link>
+            <Link className={`px-4 font-medium py-[13px] hover:bg-[#00000026] transition-colors ${path === '/news/category/Health' ? 'bg-[#00000026]' : ''} `} href={'/news/category/Health'} > Health </Link>
+            <Link className={`px-4 font-medium py-[13px] hover:bg-[#00000026] transition-colors ${path === '/news/category/Sports' ? 'bg-[#00000026]' : ''} `} href={'/news/category/Sports'} > Sports </Link>
         </div>
 
     <div className='h-full w-[50px]'>
@@ -81,7 +85,7 @@ const Header_Category = () => {
         <Link className={`px-4 font-medium py-[5px] ${path === '/' ? 'bg-[#00000026]' : ''} `} href={'/'} > Home </Link> 
 
         {
-            categories.length > 0 && categories.map((c,i) => <Link key={i} className={`px-4 font-medium py-[5px] ${path === c.category ? 'bg-[#00000026]' : ''} `} href={`/news/category/${c.category}`} > { c.category} </Link>)
+            (categories || []).length > 0 && (categories || []).map((c,i) => <Link key={i} className={`px-4 font-medium py-[5px] ${path === c.category ? 'bg-[#00000026]' : ''} `} href={`/news/category/${c.category}`} > { c.category} </Link>)
         } 
     </div>
     }

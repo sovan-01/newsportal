@@ -17,7 +17,7 @@ const AddWriter = () => {
     const [state, setState] = useState({
         name: "",
         email: "",
-        password: "",
+        role: "",
         category: ""
     })
    console.log(state)
@@ -31,33 +31,43 @@ const AddWriter = () => {
 
     const submit = async (e) => {
         e.preventDefault() 
+        console.log('Submitting writer:', state)
+        
         try {
             setLoader(true)
-            const { data } = await axios.post(`${base_url}/api/writer/add`,state, {
+            const token = store.token || localStorage.getItem('token') || localStorage.getItem('newsToken')
+            console.log('Using token:', token)
+            
+            const { data } = await axios.post(`${base_url}/api/writer/add`, state, {
                 headers: {
-                    'Authorization' : `Bearer ${store.token}`
+                    'Content-Type': 'application/json',
+                    'Authorization': `Bearer ${token}`
                 }
-            } )              
+            })
+            
+            console.log('Writer saved to MongoDB:', data)
             setLoader(false) 
             toast.success(data.message)
             navigate('/dashboard/writers') 
         } catch (error) {
             setLoader(false)
-            toast.error(error.response.data.message)
+            console.log('MongoDB save failed:', error)
+            const message = error.response?.data?.message || 'Failed to add writer'
+            toast.error(message)
         }
     }
 
 
     return (
-<div className='bg-white rounded-md'>
-    <div className='flex justify-between p-4'>
-        <h2 className='text-xl font-semibold'>Add Writers</h2>
-        <Link className='px-3 py-[6px] bg-blue-500 rounded-md text-white hover:bg-blue-800' to='/dashboard/writers'>
+<div className='h-full'>
+    <div className='flex justify-between px-6 py-6 mb-6 mt-4'>
+        <h2 className='text-3xl font-bold text-gray-800 ml-2'>Add Writers</h2>
+        <Link className='px-6 py-3 bg-blue-500 rounded-md text-white hover:bg-blue-800 mr-2' to='/dashboard/writers'>
         Writers
         </Link> 
     </div>
 
-<div className='p-4'>
+<div className='bg-white rounded-lg shadow-md p-6'>
     <form onSubmit={submit}>
         <div className='grid grid-cols-2 gap-x-8 mb-3'>
             
@@ -89,8 +99,12 @@ const AddWriter = () => {
         </div>
 
         <div className='flex flex-col gap-y-2'>
-        <label htmlFor="password" className='text-md font-semibold text-gray-600'>Password</label>
-        <input onChange={inputHandle} value={state.password} required type="password" placeholder='Password' name='password' className='px-3 py-2 rounded-md outline-0 border border-gray-300 focus:border-blue-500 h-10' id='password' /> 
+        <label htmlFor="role" className='text-md font-semibold text-gray-600'>Role</label>
+        <select onChange={inputHandle} value={state.role} required name="role" id='role' className='px-3 py-2 rounded-md outline-0 border border-gray-300 focus:border-blue-500 h-10'>
+        <option value="">--- Select Role ---</option>
+        <option value="admin">Admin</option>
+        <option value="writer">Writer</option>
+        </select> 
         </div> 
     </div>
 

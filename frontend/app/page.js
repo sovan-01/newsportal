@@ -7,6 +7,9 @@ import SimpleNewsCard from "@/components/news/item/SimpleNewsCard";
 import LatestNews from "@/components/news/LatestNews";
 import PopularNews from "@/components/news/PopularNews";
 import RecentNews from "@/components/news/RecentNews";
+import LocalNewsWrapper from "@/components/news/LocalNewsWrapper";
+import AddNewsForm from "@/components/AddNewsForm";
+import NewsManager from "@/components/NewsManager";
 import Title from "@/components/Title";
 import { base_api_url } from "@/config/config";
 import Image from "next/image";
@@ -20,7 +23,7 @@ const Home = async () => {
   });
 
   let news = await news_data?.json()
-  news = news.news 
+  news = news?.news || {} 
 
   return (
     <div>
@@ -38,15 +41,7 @@ const Home = async () => {
       <div className="w-full lg:w-6/12 mt-5 lg:mt-5">
       <div className="flex w-full flex-col gap-y-[14px] pl-0 lg:pl-2">
       <Title title="Technology" />
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-[14px]">
-        {
-          news["Technology"].map((item,i) => {
-            if (i < 4) {
-              return <SimpleNewsCard item={item} key={i} />
-            }
-          })}
-
-         </div>
+      <LocalNewsWrapper category="Technology" apiNews={news["Technology"] || []} />
        </div> 
        </div> 
       </div> 
@@ -57,18 +52,13 @@ const Home = async () => {
       <div className="w-full">
         <div className="flex flex-wrap">
           <div className="w-full lg:w-8/12">
-            <DetailsNewsRow category="Sports" 
-            type="details_news"
-            news={news["Sports"]} />
+            <LocalNewsWrapper category="Sports" apiNews={news["Sports"] || []} type="details_news_row" />
             
-            <DetailsNews category="Health" 
-             news={news["Health"]} />
+            <LocalNewsWrapper category="Health" apiNews={news["Health"] || []} type="details_news" />
           </div>
 
           <div className="w-full lg:w-4/12">
-        <DetailsNewsCol 
-         news={news["Education"]}
-         category="Education" />
+        <LocalNewsWrapper category="Education" apiNews={news["Education"] || []} type="details_news_col" />
           </div>
 
         </div> 
@@ -79,18 +69,15 @@ const Home = async () => {
         <div className="flex flex-wrap">
           <div className="w-full lg:w-4/12">
           <div className="pl-3">
-          <DetailsNewsCol category="Business"
-          news={news["Business"]} /> 
+          <LocalNewsWrapper category="Business" apiNews={news["Business"] || []} type="details_news_col" /> 
           </div> 
           </div>
 
           <div className="w-full lg:w-8/12">
           <div className="pl-3">
-          <DetailsNewsRow category="Travel" type="details_news"
-          news={news["Travel"]} />
+          <LocalNewsWrapper category="Travel" apiNews={news["Travel"] || []} type="details_news_row" />
 
-          <DetailsNews category="International"
-          news={news["International"]} />
+          <LocalNewsWrapper category="International" apiNews={news["International"] || []} type="details_news" />
           </div>
           </div>
 
@@ -102,8 +89,7 @@ const Home = async () => {
       <div className="w-full">
         <div className="flex flex-wrap">
           <div className="w-full lg:w-8/12">
-            <DetailsNewsRow category="Technology"
-            news={news["Technology"]}  type="details_news" />
+            <LocalNewsWrapper category="Technology" apiNews={news["Technology"] || []} type="details_news_row" />
             
           </div>
 
@@ -118,13 +104,13 @@ const Home = async () => {
 
 
 
-
     </div> 
   </div> 
 
       
      </main>
-    
+     <AddNewsForm />
+     <NewsManager />
      </div>
 
   );

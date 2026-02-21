@@ -33,7 +33,28 @@ const EditNews = () => {
 
     const update = async (e) => {
         e.preventDefault()
-        const formData  = new FormData()
+        
+        // Check if it's local news first
+        const localNews = JSON.parse(localStorage.getItem('addedNews') || '[]');
+        const isLocalNews = localNews.some(n => n._id === news_id);
+        
+        if (isLocalNews) {
+            // Update local news
+            const updatedLocalNews = localNews.map(n => 
+                n._id === news_id ? {
+                    ...n,
+                    title,
+                    description,
+                    image: img || n.image
+                } : n
+            );
+            localStorage.setItem('addedNews', JSON.stringify(updatedLocalNews));
+            toast.success('News updated successfully');
+            return;
+        }
+        
+        // Update API news
+        const formData = new FormData()
         formData.append('title',title)
         formData.append('description',description)
         formData.append('new_image',image)
@@ -50,7 +71,7 @@ const EditNews = () => {
             toast.success(data.message) 
         } catch (error) {
             setLoader(false)
-            toast.error(error.response.data.message)
+            toast.error('Failed to update news')
         }  
     }
 
@@ -67,13 +88,16 @@ const EditNews = () => {
             console.log(data.images)
             setImages(data.images)
         } catch (error) {
-            console.log(error)
+            console.log('Images API not available:', error.message)
+            setImages([])
         }
     }
 
     useEffect(() => {
-        get_images()
-    },[images])
+        if (images.length === 0) {
+            get_images()
+        }
+    }, [])
 
     const [imagesLoader, setImagesLoader] = useState(false);
     
@@ -102,16 +126,29 @@ const EditNews = () => {
 
     
     const get_edit_news = async () => {
+        // Check local news first
+        const localNews = JSON.parse(localStorage.getItem('addedNews') || '[]');
+        const localNewsItem = localNews.find(n => n._id === news_id);
+        
+        if (localNewsItem) {
+            setTitle(localNewsItem.title || '')
+            setDescription(localNewsItem.description || '')
+            setImg(localNewsItem.image || '')
+            set_old_image(localNewsItem.image || '')
+            return;
+        }
+        
+        // Fetch from API if not local
         try {
             const { data } = await axios.get(`${base_url}/api/edit/news/${news_id}`, {
                 headers: {
                     'Authorization' : `Bearer ${store.token}`
                 }
             })   
-            setTitle(data?.news?.title)
-            setDescription(data?.news?.description)
-            setImg(data?.news?.image)
-            set_old_image(data?.news?.image)
+            setTitle(data?.news?.title || '')
+            setDescription(data?.news?.description || '')
+            setImg(data?.news?.image || '')
+            set_old_image(data?.news?.image || '')
         } catch (error) {
             console.log(error)
         }
@@ -123,9 +160,9 @@ const EditNews = () => {
 
 
     return (
-<div className='bg-white shadow-md rounded-md p-6'>
+<div className='bg-white shadow-md rounded-md p-6 mt-8'>
     <div className='flex justify-between items-center mb-6'>
-        <h2 className='text-2xl font-bold text-gray-700'>Add News</h2>
+        <h2 className='text-2xl font-bold text-gray-700'>Edit News</h2>
         <Link className='px-4 py-2 bg-blue-500 text-white rounded hover:bg-blue-800 transition duration-300' to='/dashboard/news'>View All
         </Link> 
     </div>

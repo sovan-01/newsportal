@@ -11,7 +11,8 @@ const PopularNews = async ({type}) => {
         }
     })
    
-    const {popularNews} = await res.json()
+    const response = await res.json() || {}
+    const safePopularNews = response.popularNews || []
 
     return (
         <div className='w-full pb-8 mt-5'>
@@ -19,7 +20,7 @@ const PopularNews = async ({type}) => {
                 <Title title="Popular News" />
         <div className='grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-y-3 sm:gap-3 lg:gap-x-3'>
             {
-                popularNews.length > 0 && popularNews.map((item, i) => <SimpleDetailsNewCard type={type} news={item} key={i} height={230} />
+                safePopularNews.length > 0 && safePopularNews.map((item, i) => <SimpleDetailsNewCard type={type} news={item} key={i} height={230} />
                 )
             }
 

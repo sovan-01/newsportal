@@ -1,255 +1,290 @@
 import React, { useContext, useEffect, useState } from 'react';
-import profile from '../../assets/profile.png'
 import { Link } from 'react-router-dom';
-import { FaEye } from "react-icons/fa";
-import { FaEdit } from "react-icons/fa";
-import { FaTrashAlt } from "react-icons/fa";
-import { IoIosArrowBack } from "react-icons/io";
-import { IoIosArrowForward } from "react-icons/io";
+import { FaEye, FaEdit, FaTrashAlt } from "react-icons/fa";
+import { IoIosArrowBack, IoIosArrowForward } from "react-icons/io";
 import storeContext from '../../context/storeContext';
 import { base_url } from '../../config/config';
-import axios from 'axios'
-import { convert } from 'html-to-text'
+import axios from 'axios';
+import { convert } from 'html-to-text';
 import { toast } from 'react-hot-toast';
 
-const NewsContent = () => {
+const NewsContent = ({ searchQuery }) => {
 
-    const { store } = useContext(storeContext)
-    const [news,setNews] = useState([])
-    const [ all_news, set_all_news] = useState([])
+  const { store } = useContext(storeContext);
+  const role = String(store?.userInfo?.role || '').toLowerCase();
 
-    const [parPage, setParPage] = useState(5)
-    const [pages,setPages] = useState(0)
-    const [page,setPage] = useState(1)
+  const [news, setNews] = useState([]);
+  const [allNews, setAllNews] = useState([]);
+
+  const [perPage, setPerPage] = useState(5);
+  const [page, setPage] = useState(1);
+
+  const pages = Math.ceil(news.length / perPage);
+
+  /* ================= FETCH NEWS ================= */
+  const getNews = async () => {
+    // Always load local news first
+    const localNews = JSON.parse(localStorage.getItem('addedNews') || '[]');
+    console.log('Loading local news:', localNews);
+    console.log('Local news count:', localNews.length);
     
-
-    const get_news = async () => {
-        try {
-            const { data } = await axios.get(`${base_url}/api/news`, {
-                headers: {
-                    'Authorization' : `Bearer ${store.token}`
-                }
-            })   
-            set_all_news(data.news)
-            setNews(data.news)
-        } catch (error) {
-            console.log(error)
-        }
-    } 
-
-    useEffect(() => {
-        get_news()
-    },[])
-
-    useEffect(() => {
-        if (news.length > 0) {
-            const calculate_page = Math.ceil(news.length / parPage)
-            setPages(calculate_page)
-        }
-    },[news,parPage])
-
-    const deleteNews = async (newsId) => {
-        if (window.confirm('Are you sure to delete?')) {
-            try {
-                const { data } = await axios.delete(`${base_url}/api/news/delete/${newsId}`, {
-                    headers: {
-                        'Authorization' : `Bearer ${store.token}`
-                    }
-                })   
-                toast.success(data.message)
-                get_news();
-            } catch (error) {
-                console.log(error)
-            } 
-        } 
+    try {
+      const token = store.token || localStorage.getItem('token') || localStorage.getItem('newsToken')
+      const { data } = await axios.get(`${base_url}/api/news`, {
+        headers: { Authorization: `Bearer ${token}` }
+      });
+      
+      // Combine API news with local news
+      const apiNews = data.news || [];
+      const allNews = [...localNews, ...apiNews];
+      setAllNews(allNews);
+      setNews(allNews);
+    } catch (err) {
+      console.log(err);
+      
+      // Use only local news if API fails
+      setAllNews(localNews);
+      setNews(localNews);
     }
+  };
 
-    const search_news  = (e) => {
-        const tempNews = all_news.filter(n => n.title.toLowerCase().indexOf(e.target.value.toLowerCase()) > -1)
-        setNews(tempNews)
-        setPage(1)
-        setParPage(5)
+  useEffect(() => {
+    getNews();
+  }, []);
+
+  useEffect(() => {
+    if (searchQuery) {
+      const filtered = allNews.filter(n =>
+        n.title.toLowerCase().includes(searchQuery.toLowerCase())
+      );
+      setNews(filtered);
+      setPage(1);
+    } else {
+      setNews(allNews);
+      setPage(1);
     }
+  }, [allNews, searchQuery]);
 
-    const type_filter = (e) => {
-        if (e.target.value === '') {
-            setNews(all_news)
-            setPage(1)
-            setParPage(5)
-
-        } else {
-            const tempNews = all_news.filter(n => n.status === e.target.value)
-            setNews(tempNews)
-            setPage(1)
-            setParPage(5)
-        }
-    }
-
-    const [res,set_res] = useState({
-        id: '',
-        loader: false
-    })
-
-    const update_status = async (status, news_id) => {
-        try {
-            set_res({
-                id: news_id,
-                loader: true
-            })
-        const { data } = await axios.put(`${base_url}/api/news/status-update/${news_id}`,{status}, {
-            headers: {
-                'Authorization' : `Bearer ${store.token}`
-            }
-        })   
-        set_res({
-            id: '',
-            loader: false
-        })
-        toast.success(data.message)
-        get_news();
-
-        } catch (error) {
-            set_res({
-                id: '',
-                loader: false
-            })
-            console.log(error)
-        } 
-    }
-
-    return (
-<div className='bg-gray-50 min-h-screen p-6'>
-    <div className='flex items-center gap-4 mb-6'>
-        <select onChange={type_filter} name="status" className='w-48 px-4 py-2 rounded-md border border-gray-300 focus:ring-2 focus:ring-blue-400'>
-            <option value="">--- Select Status ---</option>
-            <option value="pending">Pending</option>
-            <option value="active">Active</option>
-            <option value="deactive">Deactive</option>
-        </select>
-        <input onChange={search_news} type="text" placeholder='Search News' className='w-full px-4 py-2 rounded-md border border-gray-300 focus:ring-2 focus:ring-blue-400 focus:outline-none' /> 
-    </div>
-
-    <div className='overflow-x-auto'>
-<table className='w-full table-auto bg-white shadow-lg rounded-lg overflow-hidden'>
-    <thead className='bg-gray-100 text-gray-700 uppercase text-sm'>
-        <tr>
-            <th className='py-4 px-6 text-left'>No</th>
-            <th className='py-4 px-6 text-left'>Title</th>
-            <th className='py-4 px-6 text-left'>Image</th>
-            <th className='py-4 px-6 text-left'>Category</th>
-            <th className='py-4 px-6 text-left'>Description</th>
-            <th className='py-4 px-6 text-left'>Date</th>
-            <th className='py-4 px-6 text-left'>Status</th>
-            <th className='py-4 px-6 text-left'>Action</th>
-        </tr> 
-    </thead>
-    <tbody className='text-gray-600'>
-        {
-       news.length > 0 && news.slice((page - 1) * parPage, page * parPage).map((n,i) => (
-            <tr key={i} className='border-t'>
-                <td className='py-4 px-6'>{i+1}</td>
-                <td className='py-4 px-6'>{ n.title.slice(0,15) }...</td>
-                <td className='py-4 px-6'>
-                    <img className='w-10 h-10 rounded-full object-cover' src={ n.image } alt="news" />
-                </td>
-                <td className='py-4 px-6'>{ n.category }</td>
-                <td className='py-4 px-6'>{convert(n.description).slice(0,15)}...</td>
-                <td className='py-4 px-6'>{ n.date }</td>
-               
-    {
-        store?.userInfo?.role === 'admin' ? 
-        <td className='py-4 px-6'>
-        {
-            n.status === 'pending' && <span onClick={() => update_status('active',n._id)} className='px-2 py-[2px] bg-blue-200 text-blue-800 rounded-md text-xs cursor-pointer'>{res.loader && res.id === n._id ? 'Loading..' : n.status} 
-            </span>
-        }
-        {
-            n.status === 'active' && <span onClick={() => update_status('deactive',n._id)} className='px-2 py-[2px] bg-green-200 text-green-800 rounded-md text-xs cursor-pointer'>{res.loader && res.id === n._id ? 'Loading..' : n.status} 
-            </span>
-        }
-        {
-            n.status === 'deactive' && <span onClick={() => update_status('active',n._id)} className='px-2 py-[2px] bg-red-200 text-red-800 rounded-md text-xs cursor-pointer'>{res.loader && res.id === n._id ? 'Loading..' : n.status} 
-            </span>
-        }
-        </td>  
-         :
-        <td className='py-4 px-6'>
-        {
-            n.status === 'pending' && <span className='px-2 py-[2px] bg-blue-200 text-blue-800 rounded-md text-xs'>{n.status} 
-            </span>
-        }
-         {
-            n.status === 'active' && <span className='px-2 py-[2px] bg-green-200 text-green-800 rounded-md text-xs'>{n.status} 
-            </span>
-        }
-         {
-            n.status === 'deactive' && <span className='px-2 py-[2px] bg-red-200 text-red-800 rounded-md text-xs'>{n.status} 
-            </span>
-        }
-        </td>
-    
-    }
-               
-               
-                <td className='py-4 px-6'>
-                    <div className='flex gap-3 text-gray-500'>
-                        <Link to="#" className='p-2 bg-blue-500 text-white rounded hover:bg-blue-800'>
-                        <FaEye />
-                        </Link> 
-                {
-                    store?.userInfo?.role === 'writer' && <>
-                     <Link to={`/dashboard/news/edit/${n._id}`} className='p-2 bg-yellow-500 text-white rounded hover:bg-yellow-800'>
-                        <FaEdit />
-                        </Link> 
-                    </>
-                }       
-                       
-
-                        <button onClick={() => deleteNews(n._id) } className='p-2 bg-red-500 text-white rounded hover:bg-red-800'>
-                        <FaTrashAlt />
-                        </button> 
-                    </div>
-                </td>
-            </tr>
-        ))
-
-        }
-
-    </tbody>
-</table> 
-    </div>
-
- 
-<div className='flex justify-between items-center py-6'>
-    <div className='flex items-center gap-4'>
-        <label className='text-sm font-semibold'>News Per Page:</label>
-        <select value={parPage} onChange={(e) => {
-            setParPage(parseInt(e.target.value))
-            setPage(1)
-        }} name="category" id="category" className='px-4 py-2 rounded-md border border-gray-300 focus:ring-2 focus:ring-blue-400 focus:outline-none'>
-            <option value="5">5</option>
-            <option value="10">10</option>
-            <option value="15">15</option>
-            <option value="20">20</option>
-        </select>
-    </div>
-
-    <div className='flex items-center gap-4 text-sm text-gray-600'>
-        <span className='font-bold'> {(page - 1) * parPage + 1}/{news.length} - {pages} </span>
-        <div className='flex gap-2'>
-        <IoIosArrowBack onClick={() => {
-            if (page > 1) setPage(page - 1)  
-        }} className='w-6 h-6 text-gray-400 cursor-pointer hover:text-gray-800' />
-        <IoIosArrowForward onClick={() => {
-            if (page < pages) setPage(page + 1)  
-        }} className='w-6 h-6 text-gray-400 cursor-pointer hover:text-gray-800' />
-        </div> 
-    </div> 
-</div>
-
-    
-</div>
+  /* ================= SEARCH ================= */
+  const searchNews = (e) => {
+    const value = e.target.value.toLowerCase();
+    const filtered = allNews.filter(n =>
+      n.title.toLowerCase().includes(value)
     );
+    setNews(filtered);
+    setPage(1);
+  };
+
+  /* ================= STATUS FILTER ================= */
+  const filterStatus = (e) => {
+    const value = e.target.value;
+    if (!value) {
+      setNews(allNews);
+    } else {
+      setNews(allNews.filter(n => n.status === value));
+    }
+    setPage(1);
+  };
+
+  /* ================= DELETE (ADMIN ONLY) ================= */
+  const deleteNews = async (id) => {
+    if (!window.confirm('Delete this news?')) return;
+    
+    // Check if it's local news first
+    const localNews = JSON.parse(localStorage.getItem('addedNews') || '[]');
+    const isLocalNews = localNews.some(n => n._id === id);
+    
+    if (isLocalNews) {
+      // Delete from localStorage
+      const updatedLocalNews = localNews.filter(n => n._id !== id);
+      localStorage.setItem('addedNews', JSON.stringify(updatedLocalNews));
+      toast.success('News deleted successfully');
+      getNews();
+      return;
+    }
+    
+    // Delete from API
+    try {
+      const token = store.token || localStorage.getItem('token') || localStorage.getItem('newsToken')
+      const { data } = await axios.delete(
+        `${base_url}/api/news/delete/${id}`,
+        { headers: { Authorization: `Bearer ${token}` } }
+      );
+      toast.success(data.message);
+      getNews();
+    } catch (err) {
+      toast.error('Failed to delete news');
+    }
+  };
+
+  /* ================= UPDATE STATUS ================= */
+  const updateStatus = async (status, id) => {
+    // Check if it's local news first
+    const localNews = JSON.parse(localStorage.getItem('addedNews') || '[]');
+    const isLocalNews = localNews.some(n => n._id === id);
+    
+    if (isLocalNews) {
+      // Update local news status
+      const updatedLocalNews = localNews.map(n => 
+        n._id === id ? { ...n, status } : n
+      );
+      localStorage.setItem('addedNews', JSON.stringify(updatedLocalNews));
+      toast.success('Status updated successfully');
+      getNews();
+      return;
+    }
+    
+    // Update API news status
+    try {
+      const token = store.token || localStorage.getItem('token') || localStorage.getItem('newsToken')
+      const { data } = await axios.put(
+        `${base_url}/api/news/status-update/${id}`,
+        { status },
+        { headers: { Authorization: `Bearer ${token}` } }
+      );
+      toast.success(data.message);
+      getNews();
+    } catch (err) {
+      toast.error('Failed to update status');
+    }
+  };
+
+  /* ================= PAGINATION ================= */
+  const start = (page - 1) * perPage;
+  const visibleNews = news.slice(start, start + perPage);
+
+  return (
+    <div className="bg-gray-50 p-6">
+
+      {/* FILTERS */}
+      <div className="flex gap-4">
+        <select onChange={filterStatus} className="px-4 py-2 border rounded">
+          <option value="">All Status</option>
+          <option value="pending">Pending</option>
+          <option value="active">Active</option>
+          <option value="deactive">Deactive</option>
+        </select>
+
+        <input
+          onChange={searchNews}
+          placeholder="Search news"
+          className="flex-1 px-4 py-2 border rounded"
+        />
+      </div>
+
+      {/* TABLE */}
+      <div className="overflow-x-auto bg-white rounded shadow">
+        <table className="w-full text-left">
+          <thead className="bg-gray-100">
+            <tr>
+              <th className="p-3">No</th>
+              <th className="p-3">Title</th>
+              <th className="p-3">Image</th>
+              <th className="p-3">Description</th>
+              <th className="p-3">Author</th>
+              <th className="p-3">Status</th>
+              <th className="p-3">Action</th>
+            </tr>
+          </thead>
+
+          <tbody>
+            {visibleNews.length === 0 && (
+              <tr>
+                <td colSpan="7" className="text-center py-6 text-gray-500">
+                  No news found. Click <b>Create News</b> to add one.
+                </td>
+              </tr>
+            )}
+
+            {visibleNews.map((n, i) => (
+              <tr key={n._id} className="border-t">
+                <td className="p-3">{start + i + 1}</td>
+                <td className="p-3">
+                  <div className="flex items-center gap-3">
+                    {i === 0 && <span className="bg-red-500 text-white px-2 py-1 rounded text-xs font-bold">LATEST</span>}
+                    <span className={i === 0 ? 'font-bold text-blue-600' : ''}>{n.title}</span>
+                  </div>
+                </td>
+                <td className="p-3">
+                  <img 
+                    src={n.image || 'data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iNDAiIGhlaWdodD0iNDAiIHZpZXdCb3g9IjAgMCA0MCA0MCIgZmlsbD0ibm9uZSIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj4KPHJlY3Qgd2lkdGg9IjQwIiBoZWlnaHQ9IjQwIiBmaWxsPSIjRTVFN0VCIi8+CjxwYXRoIGQ9Ik0xNiAxNkwyNCAxNkwyNCAyNEwxNiAyNFoiIGZpbGw9IiM5Q0EzQUYiLz4KPC9zdmc+'} 
+                    className={`rounded-lg object-cover shadow-md ${i === 0 ? 'w-24 h-20 border-2 border-blue-500' : 'w-16 h-12'}`}
+                    onError={(e) => e.target.src = 'data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iNDAiIGhlaWdodD0iNDAiIHZpZXdCb3g9IjAgMCA0MCA0MCIgZmlsbD0ibm9uZSIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj4KPHJlY3Qgd2lkdGg9IjQwIiBoZWlnaHQ9IjQwIiBmaWxsPSIjRTVFN0VCIi8+CjxwYXRoIGQ9Ik0xNiAxNkwyNCAxNkwyNCAyNEwxNiAyNFoiIGZpbGw9IiM5Q0EzQUYiLz4KPC9zdmc='} 
+                  />
+                </td>
+                <td className="p-3">
+                  {convert(n.description).slice(0, 40)}...
+                </td>
+                <td className="p-3">{n.author || 'Unknown'}</td>
+
+                {/* STATUS */}
+                <td className="p-3">
+                  {role === 'admin' ? (
+                    <select
+                      value={n.status}
+                      onChange={(e) => updateStatus(e.target.value, n._id)}
+                      className="border px-2 py-1 rounded text-sm"
+                    >
+                      <option value="pending">Pending</option>
+                      <option value="active">Active</option>
+                      <option value="deactive">Deactive</option>
+                    </select>
+                  ) : (
+                    <span>{n.status}</span>
+                  )}
+                </td>
+
+                {/* ACTION */}
+                <td className="p-3 flex gap-2">
+                  <FaEye className="cursor-pointer" />
+                  
+                  {(role === 'admin' || role === 'writer') && (
+                    <>
+                      <Link to={`/dashboard/news/edit/${n._id}`}>
+                        <FaEdit className="cursor-pointer" />
+                      </Link>
+                      <FaTrashAlt
+                        onClick={() => deleteNews(n._id)}
+                        className="cursor-pointer text-red-600"
+                      />
+                    </>
+                  )}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+
+      {/* PAGINATION */}
+      <div className="flex justify-between items-center mt-4">
+        <select
+          value={perPage}
+          onChange={e => {
+            setPerPage(+e.target.value);
+            setPage(1);
+          }}
+          className="border px-3 py-1"
+        >
+          {[5, 10, 15, 20].map(n => (
+            <option key={n} value={n}>{n}</option>
+          ))}
+        </select>
+
+        <div className="flex gap-2 items-center">
+          <IoIosArrowBack
+            onClick={() => page > 1 && setPage(page - 1)}
+            className="cursor-pointer"
+          />
+          <span>{page} / {pages || 1}</span>
+          <IoIosArrowForward
+            onClick={() => page < pages && setPage(page + 1)}
+            className="cursor-pointer"
+          />
+        </div>
+      </div>
+    </div>
+  );
 };
 
 export default NewsContent;

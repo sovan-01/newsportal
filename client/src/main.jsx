@@ -1,15 +1,18 @@
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
-import App from './App.jsx'
-import './index.css'
+import { BrowserRouter } from 'react-router-dom'
+import App from './App'
+import StoreProvider from './context/StoreProvider'
 import { Toaster } from 'react-hot-toast'
-import StorePovider from './context/StorePovider.jsx'
+import './index.css'
 
 createRoot(document.getElementById('root')).render(
-  <StorePovider>
-    <>
-    <App />
-    <Toaster/>
-    </>
-  </StorePovider>,
+  <StrictMode>
+    <BrowserRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
+      <StoreProvider>
+        <App />
+        <Toaster />
+      </StoreProvider>
+    </BrowserRouter>
+  </StrictMode>
 )

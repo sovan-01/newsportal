@@ -8,20 +8,32 @@ import { IoMdAdd } from "react-icons/io";
 import storeContext from '../../context/storeContext';
 import { IoShareOutline } from "react-icons/io5";
 
-const Sidebar = () => {
+const Sidebar = ({ sidebarOpen, setSidebarOpen }) => {
     const { pathname } = useLocation();
-    // console.log(pathname);
      const { store, dispatch } = useContext(storeContext)
      const navigate = useNavigate()
 
      const logout = () => {
+        localStorage.removeItem('token')
         localStorage.removeItem('newsToken')
-        dispatch({ type: 'logout', payload: ''})
+        localStorage.removeItem('userInfo')
+        dispatch({ type: 'LOGOUT', payload: ''})
         navigate('/login')
      }
 
     return (
-        <div className='w-[250px] h-screen fixed left-0 top-0 bg-[#dadaff]'>
+        <>
+        {/* Mobile overlay */}
+        {sidebarOpen && (
+          <div 
+            className="fixed inset-0 bg-black bg-opacity-50 z-40 lg:hidden"
+            onClick={() => setSidebarOpen(false)}
+          />
+        )}
+        
+        <div className={`w-[250px] h-screen fixed left-0 top-0 bg-indigo-100 z-50 transform transition-transform duration-300 ease-in-out ${
+          sidebarOpen ? 'translate-x-0' : '-translate-x-full'
+        } lg:translate-x-0`}>
             <div className='h-[70px] flex justify-center items-center'>
                 <Link to='/'>
             <img className='w-[190px] h-[35px]' src="https://i.ibb.co.com/WcB36Jq/mainlogo.png" alt="" />
@@ -29,9 +41,9 @@ const Sidebar = () => {
             </div>
 <ul className='px-3 flex flex-col gap-y-1 font-medium'>
     {
-        store.userInfo.role === 'admin' ? <>
+        store.userInfo?.role === 'admin' ? <>
         <li>
-        <Link to='/dashboard/admin' className={`px-3 ${pathname === '/dashboard/admin' ? 'bg-indigo-500 text-white' : 'bg-white text-[#404040f6]'} py-2 hover:shadow-lg hover:shadow-indigo-500/20 w-full rounded-lg flex gap-x-2 justify-start items-center hover:bg-indigo-500 hover:text-white `} >
+        <Link to='/dashboard' className={`px-3 ${pathname === '/dashboard' ? 'bg-indigo-500 text-white' : 'bg-white text-[#404040f6]'} py-2 hover:shadow-lg hover:shadow-indigo-500/20 w-full rounded-lg flex gap-x-2 justify-start items-center hover:bg-indigo-500 hover:text-white `} >
         <span className='text-[18px]'><MdDashboard /></span>
         <span className='text-[18px]'>Dashboard</span>
         </Link>
@@ -99,6 +111,7 @@ const Sidebar = () => {
 
            
         </div>
+        </>
     );
 };
 

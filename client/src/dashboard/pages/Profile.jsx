@@ -1,16 +1,18 @@
 import React, { useContext, useEffect, useState } from 'react';
 import { FaImage } from "react-icons/fa";
+import { useNavigate } from 'react-router-dom';
 import storeContext from './../../context/storeContext';
 import { base_url } from '../../config/config';
 import axios from 'axios' 
 import toast from 'react-hot-toast'
 
 const Profile = () => {
-
+    const navigate = useNavigate();
     const { store } = useContext(storeContext)
      
     const [name, setName] = useState("")
     const [email, setEmail] =  useState("")
+    const [category, setCategory] = useState("")
     const [image, setImage] =  useState(null)
     const [message, setMessage] = useState("")
     const [imageUrl, setImageUrl] = useState("") // Current Image 
@@ -20,55 +22,79 @@ const Profile = () => {
     const [passwordError, setPasswordError] = useState("")
 
 useEffect(() => {
-    const fetchProfile = async () => {
-        try {
-            const response = await axios.get(`${base_url}/api/profile/${store.userInfo.id}`, {
-                headers: {
-                    'Authorization' : `Bearer ${store.token}`
-                }
-            })
-        const {name, email, image} = response.data.user;
-        setName(name)
-        setEmail(email)
-        setImageUrl(image)
-        } catch (error) {
-            setMessage("Faild to load profile data")
-        }
+    // Load profile from store/localStorage
+    if (store?.userInfo) {
+        setName(store.userInfo.name || '')
+        setEmail(store.userInfo.email || '')
+        setCategory(store.userInfo.category || 'Technology')
+        setImageUrl(store.userInfo.image || 'https://via.placeholder.com/150')
     }
-    fetchProfile();
-
-},[store.userInfo.id,store.token, setName,setEmail])
+}, [store?.userInfo])
 
 
     const handleFileChange = (e) => {
-        setImage(e.target.files[0])
+        const file = e.target.files[0]
+        if (file) {
+            setImage(file)
+            // Show preview of selected image
+            const reader = new FileReader()
+            reader.onload = (e) => {
+                setImageUrl(e.target.result)
+            }
+            reader.readAsDataURL(file)
+        }
     } 
 
 
-    /// Handle Profile Update 
+    /// Handle Profile Update
     const handleSubmit = async (e) => {
         e.preventDefault()
-        const formData = new FormData();
-        formData.append('name',name);
-        formData.append('email',email);
-        if (image) {
-            formData.append('image',image);
-        }
 
-    try {
+        try {
+            const token = store.token || localStorage.getItem('token') || localStorage.getItem('newsToken')
+            const userId = store.userInfo?.id || store.userInfo?._id
 
-        const response = await axios.put(`${base_url}/api/update-profile/${store.userInfo.id}`,formData, {
-            headers: {
-                'Authorization' : `Bearer ${store.token}`
+            const { data } = await axios.put(`${base_url}/api/update-profile/${userId}`, {
+                name,
+                email,
+                category
+            }, {
+                headers: {
+                    'Authorization': `Bearer ${token}`
+                }
+            })
+
+            // Update local storage and context
+            const updatedUserInfo = {
+                ...store.userInfo,
+                name,
+                email,
+                category,
+                image: imageUrl
             }
-        })
-        setMessage("Profile Updated Successfully")
-        toast.success(response.data.message)           
-        setImageUrl(response.data.updatedUser.image)
-    } catch (error) {
-        setMessage("Failed to update profile");
-     } 
 
+            localStorage.setItem('userInfo', JSON.stringify(updatedUserInfo))
+
+            // Update context if dispatch is available
+            if (store.dispatch) {
+                store.dispatch({
+                    type: 'UPDATE_USER_INFO',
+                    payload: updatedUserInfo
+                })
+            }
+
+            toast.success('Profile updated successfully')
+            setMessage("Profile Updated Successfully")
+
+            // Redirect to dashboard after successful update
+            setTimeout(() => {
+                navigate('/dashboard');
+            }, 1500);
+        } catch (error) {
+            console.log('Profile update error:', error)
+            toast.error(error.response?.data?.message || 'Failed to update profile')
+            setMessage("Failed to update profile")
+        }
     }
 
 
@@ -108,18 +134,25 @@ useEffect(() => {
     
     <div className='bg-white p-6 rounded-lg flex items-center shadow-md'>
         <div className='flex-shrink-0'>
-            {
-                imageUrl ? ( 
-                    <img src={imageUrl} alt="Profile" className='w-[150px] h-[150px] rounded-full object-cover'/>
-                    
-                ) : (
-                <label htmlFor="img" className='w-[150px] h-[150px] flex flex-col justify-center items-center rounded-full bg-gray-200 border-2 border-dashed border-gray-300 text-gray-600 cursor-pointer hover:bg-gray-200 transition duration-300'>
-                    <FaImage className='text-4xl' />
-                    <span className='mt-2'>Select Image</span>
+            <div className='relative'>
+                {
+                    imageUrl ? ( 
+                        <div className='relative'>
+                            <img src={imageUrl} alt="Profile" className='w-[150px] h-[150px] rounded-full object-cover'/>
+                            <label htmlFor="img" className='absolute inset-0 w-[150px] h-[150px] flex flex-col justify-center items-center rounded-full bg-black bg-opacity-50 text-white cursor-pointer opacity-0 hover:opacity-100 transition-opacity duration-300'>
+                                <FaImage className='text-2xl' />
+                                <span className='mt-1 text-sm'>Change</span>
+                            </label>
+                        </div>
+                    ) : (
+                    <label htmlFor="img" className='w-[150px] h-[150px] flex flex-col justify-center items-center rounded-full bg-gray-200 border-2 border-dashed border-gray-300 text-gray-600 cursor-pointer hover:bg-gray-300 transition duration-300'>
+                        <FaImage className='text-4xl' />
+                        <span className='mt-2'>Select Image</span>
                     </label>
-                )
-            }  
-            <input type="file" id='img' className='hidden' onChange={handleFileChange} /> 
+                    )
+                }  
+                <input type="file" id='img' className='hidden' accept='image/*' onChange={handleFileChange} />
+            </div> 
         </div>
 
         <div className='ml-6 text-gray-700 flex flex-col space-y-2'>
@@ -129,7 +162,16 @@ useEffect(() => {
             <label htmlFor="email" className='text-md font-medium text-gray-600'>Email: </label>
             <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} className='text-xl font-semibold' placeholder="Email" />
              
-            <p className='text-gray-600 text-xl font-bold'>Category: <span className='text-gray-600 text-xl font-bold'> {store.userInfo?.category }</span></p>
+            <label htmlFor="category" className='text-md font-medium text-gray-600'>Category: </label>
+            <select value={category} onChange={(e) => setCategory(e.target.value)} className='text-xl font-semibold p-2 border rounded'>
+                <option value="Technology">Technology</option>
+                <option value="Sports">Sports</option>
+                <option value="Health">Health</option>
+                <option value="Business">Business</option>
+                <option value="Travel">Travel</option>
+                <option value="Education">Education</option>
+                <option value="International">International</option>
+            </select>
 
         <form onSubmit={handleSubmit}>
             <div className='mt-6'>

@@ -7,20 +7,29 @@ import axios from 'axios'
 import storeContext from '../../context/storeContext';
 
 const Adminindex = () => {
-
     const { store } = useContext(storeContext)
     const [news,setNews] = useState([]) 
 
     const get_news = async () => {
+        // Always load local news first
+        const localNews = JSON.parse(localStorage.getItem('addedNews') || '[]');
+        
         try {
+            const token = store.token || localStorage.getItem('token') || localStorage.getItem('newsToken')
             const { data } = await axios.get(`${base_url}/api/news`, {
                 headers: {
-                    'Authorization' : `Bearer ${store.token}`
+                    'Authorization' : `Bearer ${token}`
                 }
             })    
-            setNews(data.news)
+            
+            // Combine API news with local news
+            const apiNews = data.news || [];
+            const allNews = [...localNews, ...apiNews];
+            setNews(allNews);
         } catch (error) {
             console.log(error)
+            // Use only local news if API fails
+            setNews(localNews)
         }
     } 
 
@@ -34,23 +43,56 @@ const Adminindex = () => {
         pendingNews: 0,
         activeNews: 0,
         deactiveNews: 0,
-        totalWriters:0
+        totalWriters: 0
     })
 
-    useEffect(() => {
-        const fetchStars = async () => {
-            try {
-                const {data} = await axios.get(`${base_url}/api/news-statistics`);
-                setStart(data)
-            } catch (error) {
-                console.log(error)
-            }
+    const fetchWritersCount = async () => {
+        try {
+            const token = store.token || localStorage.getItem('token') || localStorage.getItem('newsToken')
+            const { data } = await axios.get(`${base_url}/api/news/writers`, {
+                headers: {
+                    'Authorization': `Bearer ${token}`
+                }
+            })
+            
+            const writersCount = data.writers?.length || 0;
+            setStart(prev => ({
+                ...prev,
+                totalWriters: writersCount
+            }))
+        } catch (error) {
+            setStart(prev => ({
+                ...prev,
+                totalWriters: 0
+            }))
         }
-        fetchStars()
+    }
+
+    // Calculate news statistics whenever news data changes
+    useEffect(() => {
+        if (news && news.length > 0) {
+            const totalNews = news.length
+            const activeNews = news.filter(n => n.status === 'active').length
+            const pendingNews = news.filter(n => n.status === 'pending').length
+            const deactiveNews = news.filter(n => n.status === 'deactive').length
+            
+            setStart(prev => ({
+                ...prev,
+                totalNews,
+                activeNews,
+                pendingNews,
+                deactiveNews
+            }))
+        }
+    }, [news])
+
+    useEffect(() => {
+        fetchWritersCount()
     },[])
 
     return (
-<div className='mt-6'>
+<div>
+    <h1 className='text-2xl font-bold text-white mb-4'>Dashboard</h1>
     <div className='grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-6'>
         {[
             {title: 'Total News', value:start.totalNews, color: 'text-red-500'},
@@ -72,7 +114,7 @@ const Adminindex = () => {
     <div className='bg-white p-6 mt-8 rounded-lg shadow-md'>
         <div className='flex justify-between items-center pb-4 border-b border-gray-500'>
             <h2 className='text-xl font-bold text-gray-600'>Recent News</h2>
-            <Link to='/news' className='text-blue-500 hover:text-blue-800 font-semibold transition duration-300'>
+            <Link to='/dashboard/news' className='text-blue-500 hover:text-blue-800 font-semibold transition duration-300'>
                 View All 
             </Link> 
         </div>
@@ -92,12 +134,12 @@ const Adminindex = () => {
     </thead>
     <tbody className='text-gray-600'>
         
-        {news.slice(0, 5).map((n,index) => (
+        {(news || []).slice(0, 5).map((n,index) => (
             <tr key={index} className='border-t'>
                 <td className='py-4 px-6'>{index+1}</td>
-                <td className='py-4 px-6'>{ n.title.slice(0,15) }...</td>
+                <td className='py-4 px-6'>{ (n.title || '').slice(0,15) }...</td>
                 <td className='py-4 px-6'>
-                    <img className='w-10 h-10 rounded-full object-cover' src={ n.image } alt="news" />
+                    <img className='w-10 h-10 rounded-full object-cover' src={ n.image || 'https://via.placeholder.com/40' } alt="news" onError={(e) => e.target.src = 'https://via.placeholder.com/40'} />
                 </td>
                 <td className='py-4 px-6'>{ n.category }</td> 
                 <td className='py-4 px-6'>{ n.date }</td>

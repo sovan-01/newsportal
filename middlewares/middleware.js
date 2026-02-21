@@ -8,7 +8,7 @@ class middleware {
             const token = authorization.split('Bearer ')[1]
             if (token) {
                 try {
-                    const userInfo = await jwt.verify(token, process.env.secret)
+                    const userInfo = await jwt.verify(token, process.env.JWT_SECRET || 'secret')
                     req.userInfo = userInfo
                     next()
                 } catch (error) {

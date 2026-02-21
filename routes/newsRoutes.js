@@ -1,33 +1,68 @@
-const newsControllers = require('../controllers/newsControllers')
-const router = require('express').Router()
-const middleware = require('../middlewares/middleware')
- 
-router.post('/api/news/add',middleware.auth,newsControllers.add_news)
-router.get('/api/images',middleware.auth,newsControllers.get_images)
-router.post('/api/images/add',middleware.auth,newsControllers.add_images)
+const router = require('express').Router();
+const newsController = require('../controllers/newsController');
+const middleware = require('../middlewares/middleware');
+const multer = require('multer');
+const path = require('path');
 
-router.get('/api/news',middleware.auth,newsControllers.get_dashboard_news)
-router.get('/api/edit/news/:news_id',middleware.auth,newsControllers.get_edit_dashboard_news)
+// Multer configuration for file uploads
+const storage = multer.diskStorage({
+  destination: (req, file, cb) => {
+    cb(null, 'uploads/');
+  },
+  filename: (req, file, cb) => {
+    cb(null, Date.now() + path.extname(file.originalname));
+  }
+});
 
-router.put('/api/news/update/:news_id',middleware.auth,newsControllers.update_news)
+const upload = multer({ storage });
 
-router.delete('/api/news/delete/:news_id',middleware.auth,newsControllers.delete_news) 
+// Debug (optional – remove later)
+console.log('middleware.auth =', middleware.auth);
+console.log('newsController.createNews =', newsController.createNews);
 
-router.put('/api/news/status-update/:news_id',middleware.auth,newsControllers.update_news_status)
+// --------------------
+// Admin / Dashboard
+// --------------------
+router.post(
+  '/api/news/add',
+  middleware.auth,
+  middleware.role,
+  upload.single('image'),
+  newsController.createNews
+);
 
- // Frontend Api All
- router.get('/api/all/news',newsControllers.get_all_news)
- router.get('/api/category/all',newsControllers.get_categories)
+// --------------------
+// TEMP SAFE ROUTES
+// --------------------
+const notImplemented = (req, res) => {
+  res.status(501).json({ message: 'Not implemented yet' });
+};
 
- router.get('/api/news/details/:slug',newsControllers.get_details_news)
- router.get('/api/category/news/:category',newsControllers.get_category_news)
+router.get('/api/images', middleware.auth, middleware.role, notImplemented);
+router.post('/api/images/add', middleware.auth, middleware.role, notImplemented);
 
- router.get('/api/popular/news',newsControllers.get_popular_news)
- router.get('/api/latest/news',newsControllers.get_latest_news)
- router.get('/api/recent/news',newsControllers.get_recent_news)
- router.get('/api/images/news',newsControllers.get_images_news)
+router.get('/api/news', middleware.auth, middleware.role, newsController.get_dashboard_news);
+router.get('/api/edit/news/:news_id', middleware.auth, middleware.role, newsController.get_edit_dashboard_news);
 
- router.get('/api/search/news',newsControllers.news_search)
- router.get('/api/news-statistics',newsControllers.news_statistics)
+router.put('/api/news/update/:news_id', middleware.auth, middleware.role, newsController.update_news);
+router.delete('/api/news/delete/:news_id', middleware.auth, middleware.role, newsController.delete_news);
+router.put('/api/news/status-update/:news_id', middleware.auth, middleware.role, newsController.update_news_status);
 
-module.exports = router
+// --------------------
+// Frontend APIs
+// --------------------
+router.get('/api/all/news', newsController.get_all_news);
+router.get('/api/category/all', notImplemented);
+
+router.get('/api/news/details/:slug', notImplemented);
+router.get('/api/category/news/:category', notImplemented);
+
+router.get('/api/popular/news', notImplemented);
+router.get('/api/latest/news', newsController.get_latest_news);
+router.get('/api/recent/news', notImplemented);
+router.get('/api/images/news', notImplemented);
+
+router.get('/api/search/news', notImplemented);
+router.get('/api/news-statistics', notImplemented);
+
+module.exports = router;
